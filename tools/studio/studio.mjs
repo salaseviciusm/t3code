@@ -212,8 +212,7 @@ function progress({ done, total }) {
 
 function waiting(project) {
   const { needsYou, review, board, name } = project;
-  if (needsYou === null) return `<p class="quiet">Items for you not reported</p>`;
-  if (needsYou === 0) return "";
+  if (!needsYou) return "";
   const href = review.href ?? board.href;
   const what = plural(needsYou, "item");
   if (!href) return `<p class="decide">${what} for you</p>`;
@@ -224,11 +223,13 @@ function waiting(project) {
 function actions(project) {
   const { steer, t3, board, review, needsYou, name } = project;
   const draft = isDraft(t3);
+  const items = waiting(project);
   // The first link is the main one, so a new draft comes after the session and board that exist.
   const buttons = [
     ["Steer", steer.href],
     ["Open in T3", draft ? null : t3.href],
-    ["Board", board.href],
+    // Without a review page, the items button already opens the board.
+    ["Board", needsYou && !review.href ? null : board.href],
     ["Draft in T3", draft ? t3.href : null],
     ["Review", needsYou ? null : review.href],
   ]
@@ -244,7 +245,8 @@ function actions(project) {
     review.blocked && "Review link blocked",
   ].filter(Boolean);
   return (
-    (buttons.length ? `<div class="actions">${buttons.join("")}</div>` : "") +
+    (needsYou === null ? `<p class="quiet">Items for you not reported</p>` : "") +
+    (items || buttons.length ? `<div class="actions">${items}${buttons.join("")}</div>` : "") +
     (problems.length ? `<p class="quiet">${problems.join(" · ")}</p>` : "")
   );
 }
@@ -278,7 +280,7 @@ function card(project, index) {
 <p class="headline${project.headline ? "" : " quiet"}">${esc(project.headline || "No headline reported")}</p>
 ${progress(project)}
 <p class="next${project.next ? "" : " quiet"}"><span>Next</span>${esc(project.next || "Not reported")}</p>
-${waiting(project)}${actions(project)}
+${actions(project)}
 </article>`;
 }
 
@@ -392,12 +394,13 @@ h1{font:600 15px/1.2 var(--round);color:var(--soft)}
 .jump span{margin-left:6px}
 .jump div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .jump a{flex:1 0 auto;min-width:25%;max-width:100%;padding:0 10px;border-radius:13px;font:600 15px/46px var(--round);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--tone) 16%,var(--panel));box-shadow:inset 0 -3px 0 var(--tone);transition:transform .12s,filter .12s}
-.filter{display:grid;grid-template-columns:1fr 1fr;margin:12px 0;padding:4px;border-radius:18px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
-.filter label{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:14px;font:600 16px/1 var(--round);color:var(--soft);cursor:pointer}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 16px}
+.filter{display:grid;grid-template-columns:auto auto;padding:4px;border-radius:18px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.filter label{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:14px;white-space:nowrap;font:600 16px/1 var(--round);color:var(--soft);cursor:pointer}
 .filter input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .filter label:has(:checked){background:light-dark(var(--panel),color-mix(in srgb,var(--ink) 20%,var(--panel)));color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.16)}
 .filter label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:2px}
-.leads{display:grid;gap:12px}
+.leads{display:grid;gap:12px;margin-top:12px}
 .lead{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:24px;background:var(--panel);border:1px solid var(--line);min-width:0}
 .lead>header{display:flex;align-items:center;gap:12px}
 .lead>header>div{min-width:0}
@@ -425,10 +428,11 @@ h2{font:700 20px/1.15 var(--round);letter-spacing:-.01em}
 .button,a.decide{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 14px;border-radius:15px;font:600 16px/1.2 var(--round);text-align:center;box-shadow:inset 0 -2px 0 rgb(0 0 0/.14);transition:transform .12s,filter .12s}
 .button{flex:1 0 auto;white-space:nowrap;background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .button.main{flex-grow:3}
-.actions:has(:nth-child(4)) .button{flex:1 0 40%}
+a.decide{flex:3 0 auto}
+.actions:has(>:nth-child(4)) .button{flex:1 0 40%}
 .focus .button.main{background:var(--ink);color:var(--paper)}
 .decide{background:var(--you);color:var(--on-you)}
-p.decide{padding:12px 14px;border-radius:15px;font:600 16px/1.2 var(--round)}
+p.decide{flex:1 0 100%;padding:12px 14px;border-radius:15px;font:600 16px/1.2 var(--round)}
 .focus{padding:18px;border-radius:28px;background:color-mix(in srgb,var(--tone) 11%,var(--panel));border-color:color-mix(in srgb,var(--tone) 30%,var(--line))}
 .focus .tile{width:52px;height:52px;font-size:20px}
 .focus h2{font-size:25px}
@@ -445,8 +449,28 @@ body:has(#show-needs:checked):not(:has([data-needs=yes])) .none{display:block}
 a:focus-visible{outline:3px solid var(--ink)!important;outline-offset:2px!important}
 a:active{transform:translateY(2px);filter:brightness(.94)}
 @media(hover:hover){a:hover{filter:brightness(1.06)}}
-@media(max-width:359px){.button.main:nth-last-child(3){flex-basis:100%}}
-@media(min-width:680px){.jump a{min-width:44px}.leads{grid-template-columns:1fr 1fr}.focus{grid-column:1/-1}.lead .decide,.lead .actions{margin-top:auto}.lead .decide+.actions{margin-top:0}.lede{font-size:42px}}
+@media(max-width:679px){
+:where(html){padding-top:max(8px,env(safe-area-inset-top));padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.top{align-items:center;gap:4px 10px}
+.lede{margin:0;font-size:21px}.sub{margin:0;font-size:13px;line-height:1.3}
+.filter{padding:0;border-radius:14px}.filter label{gap:5px;padding:0 11px;font-size:14px}
+.saved{margin-top:6px;padding:0;border:0;font-size:13px}
+.saved.fresh{margin:0 0 -10px}
+.jump{margin-top:6px}.jump p{font-size:13px;line-height:1.3}.jump div{margin-top:4px}.jump a{padding:0 8px;border-radius:12px;font-size:14px;line-height:44px}
+.leads{gap:8px;margin-top:10px}
+.lead,.focus{gap:6px;padding:10px 12px;border-radius:18px}
+.lead>header{gap:10px}.tile,.focus .tile{width:36px;height:36px;font-size:14px}
+h2,.focus h2{font-size:17px}.state{gap:6px;margin-top:1px;font-size:13px;line-height:1.3}.tag{padding:0 6px;font-size:12px}
+.headline,.focus .headline{font-size:15px;line-height:1.3}
+.progress{gap:10px;font-size:13px;line-height:1.2}.track,.focus .track{height:6px}
+.next{font-size:14px;line-height:1.35}.next span{margin-right:6px}
+.actions{gap:6px;margin-top:2px}.button,a.decide{min-height:44px;padding:6px 10px;border-radius:12px;font-size:15px}
+p.decide{padding:8px 12px;border-radius:12px;font-size:15px}
+.screens{margin-top:12px}
+.dock{gap:6px;margin-top:10px;padding:6px 0 max(6px,env(safe-area-inset-bottom))}.dock>*{min-height:44px;border-radius:12px;font-size:15px}
+}
+@media(min-width:680px){.jump a{min-width:44px}.leads{grid-template-columns:1fr 1fr}.focus{grid-column:1/-1}.lead .actions{margin-top:auto}.lede{font-size:42px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}a:active{transform:none}}
 @media(forced-colors:active){.jump a,.button,a.decide,.filter label:has(:checked){border:2px solid}.track i.on,.track b,.dot.working{background:CanvasText;forced-color-adjust:none}}
 `;
@@ -460,6 +484,9 @@ export function renderStudio(input) {
   const asking = projects.filter((project) => project.needsYou > 0).length;
   const silent = projects.some((project) => project.needsYou === null);
   const [lede, sub] = summary(projects);
+  const filter = `<fieldset class="filter"><legend class="sr">Show projects</legend>
+<label><input type="radio" name="show" id="show-all" checked>All <span>${projects.length}</span></label>
+<label><input type="radio" name="show" id="show-needs">Needs me <span>${asking}</span></label></fieldset>`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -474,16 +501,14 @@ export function renderStudio(input) {
 <style>${STYLE}</style>
 </head>
 <body>
-<header><h1>Studio</h1>
-<p class="lede">${lede}</p><p class="sub">${sub}</p>
+<header><div class="top"><div><h1>Studio</h1>
+<p class="lede">${lede}</p><p class="sub">${sub}</p></div>
+${projects.length ? filter : ""}</div>
 ${freshness(snapshot, origins)}</header>
 <main>
 ${
   projects.length
     ? `${jump(projects)}
-<fieldset class="filter"><legend class="sr">Show projects</legend>
-<label><input type="radio" name="show" id="show-all" checked>All <span>${projects.length}</span></label>
-<label><input type="radio" name="show" id="show-needs">Needs me <span>${asking}</span></label></fieldset>
 <div class="leads">
 ${projects.map(card).join("\n")}
 </div>

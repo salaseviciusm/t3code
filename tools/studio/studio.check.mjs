@@ -100,6 +100,19 @@ NodeTest.test("Steer leads to the existing session, and a new draft never looks 
   NodeAssert.doesNotMatch(duplicate, />Steer</);
 });
 
+NodeTest.test("the items button shares the action row and never repeats the board link", () => {
+  const { boardUrl, projectUrl } = example.projects[0];
+  NodeAssert.match(page({}), /<div class="actions"><a class="decide"/);
+  NodeAssert.deepEqual(buttons({ reviewUrl: undefined, needsYou: 1 }), [
+    ["See 1 item on the board", "decide", boardUrl],
+    ["Open in T3", "button main", projectUrl],
+  ]);
+  NodeAssert.ok(labels({}).includes("Board|button"));
+  NodeAssert.ok(labels({ reviewUrl: undefined, needsYou: null }).includes("Board|button"));
+  const unlinked = { boardUrl: undefined, projectUrl: undefined, reviewUrl: undefined };
+  NodeAssert.match(page({ ...unlinked, needsYou: 2 }), /<p class="decide">2 items for you</);
+});
+
 const jumpRow = (html) => html.match(/<nav class="jump"[\s\S]*?<\/nav>/)?.[0] ?? "";
 
 NodeTest.test("the jump row opens every lead's T3 thread, above the first card", () => {
