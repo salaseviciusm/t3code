@@ -100,6 +100,90 @@ NodeTest.test("Steer leads to the existing session, and a new draft never looks 
   NodeAssert.doesNotMatch(duplicate, />Steer</);
 });
 
+const jumpRow = (html) => html.match(/<nav class="jump"[\s\S]*?<\/nav>/)?.[0] ?? "";
+
+NodeTest.test("the jump row opens every lead's T3 thread, above the first card", () => {
+  const html = renderStudio(example);
+  const row = jumpRow(html);
+  NodeAssert.ok(html.indexOf(row) < html.indexOf("<article"));
+  NodeAssert.deepEqual(
+    [...row.matchAll(/<a href="([^"]*)" style="--tone:[^"]+">([^<]*)</g)].map(([, href, name]) => [
+      name,
+      href,
+    ]),
+    example.projects.map(({ id, name }) => [name, `${T3}/threads/studio-mac/${id}-lead`]),
+  );
+  const tones = (part) => part.match(/--tone:[^"]+/g);
+  NodeAssert.deepEqual(tones(row), tones(html.slice(html.indexOf("<article"))));
+  NodeAssert.doesNotMatch(row, / of 5</);
+});
+
+NodeTest.test("the jump row holds only real T3 threads, each once", () => {
+  const jumps = (project, top) =>
+    hrefs(jumpRow(page({ projectUrl: null, steerUrl: null, ...project }, top)));
+  const thread = `${T3}/threads/studio-mac/lead`;
+  NodeAssert.deepEqual(jumps({ projectUrl: thread }), [thread]);
+  NodeAssert.deepEqual(jumps({ projectUrl: `${T3}/studio-mac/lead` }), [`${T3}/studio-mac/lead`]);
+  NodeAssert.deepEqual(jumps({ projectUrl: `${thread}?prompt=Ship%20it#end` }), [thread]);
+  NodeAssert.deepEqual(jumps({ projectUrl: draftUrl("acme/moss.git"), steerUrl: thread }), [
+    thread,
+  ]);
+  for (const url of [
+    draftUrl("acme/moss.git"),
+    `${T3}/draft/0f3c`,
+    `${T3}/%64raft/0f3c`,
+    `${T3}/projects/moss`,
+    `${T3}/settings/projects`,
+    `${T3}/threads/studio-mac`,
+    `${T3}/oauth/start`,
+    `${T3}/threads/pair/x`,
+    `${T3}/pair#token=ABC123`,
+    `${T3}/`,
+    "https://boards.example.test/threads/studio-mac/lead",
+    "https://evil.test/threads/studio-mac/lead",
+    "http://t3.example.test/threads/studio-mac/lead",
+    "javascript:alert(1)",
+  ]) {
+    NodeAssert.deepEqual(jumps({ projectUrl: url, steerUrl: url }), [], url);
+  }
+  NodeAssert.deepEqual(jumps({ projectUrl: thread }, { t3Url: undefined }), []);
+
+  const [first, second, third] = example.projects;
+  const row = jumpRow(
+    renderStudio({
+      ...example,
+      projects: [
+        { ...first, projectUrl: thread },
+        { ...second, projectUrl: `${T3}/studio-mac/%6Cead` },
+        { ...third, projectUrl: null, steerUrl: null },
+      ],
+    }),
+  );
+  NodeAssert.deepEqual(hrefs(row), [thread]);
+  NodeAssert.match(row, /1 of 3</);
+});
+
+NodeTest.test("a next step is readable to WT's 220 characters, and longer text is bounded", () => {
+  const next = (value) => page({ next: value }).match(/<span>Next<\/span>([^<]*)/)[1];
+  const hold = "Hold the release.";
+  const full = `${"Check the harbour again. ".repeat(9).slice(0, 220 - hold.length - 1)} ${hold}`;
+  NodeAssert.equal(full.length, 220);
+  NodeAssert.equal(next(full), full);
+  NodeAssert.equal([...next(`${full} More.`)].length, 220);
+  NodeAssert.match(next("x ".repeat(5000)), /^.{1,219}…$/);
+  const hidden = next(`/tmp ${full.slice(5)}`);
+  NodeAssert.ok(hidden.startsWith("[path] ") && hidden.endsWith(hold));
+});
+
+NodeTest.test("status is called WT activity only when WT supplied it", () => {
+  const state = (project) => page(project).match(/<p class="state">.*?<\/span>([^<]*)/)[1];
+  NodeAssert.equal(state({ statusSource: "WT", status: "working" }), "WT activity: working");
+  NodeAssert.equal(state({ statusSource: "WT", status: "busy" }), "WT activity: unknown");
+  for (const statusSource of [undefined, null, "wt", "T3", ["WT"], "<b>WT</b>"]) {
+    NodeAssert.equal(state({ statusSource, status: "working" }), "Working", String(statusSource));
+  }
+});
+
 NodeTest.test("draft links keep ordinary repository names and refuse nested logins", () => {
   const draft = (repo, prompt) =>
     buttons({ projectUrl: draftUrl(repo, prompt) }).find(([label]) => label === "Draft in T3")?.[2];
@@ -178,7 +262,7 @@ NodeTest.test("absent values are named, never guessed", () => {
   NodeAssert.deepEqual(hrefs(html), []);
   NodeAssert.match(
     page({ status: "working", done: 0, total: 0 }),
-    /Working[\s\S]*No roadmap items yet/,
+    /working[\s\S]*No roadmap items yet/,
   );
   NodeAssert.match(page({ done: 9, total: 4 }), /Roadmap counts disagree/);
   NodeAssert.match(page({ needsYou: "3" }), /Items for you not reported/);

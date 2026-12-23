@@ -19,9 +19,12 @@ The temporary file keeps the last good page if a render fails. In code, `renderS
 - `freshOnLoad`, `refreshUrl`: optional, for a service that renders on every request. `freshOnLoad: true` replaces the snapshot label with "Updated … · Reload to refresh", linked to `refreshUrl` without its fragment. Send the page with `Cache-Control: no-store`. Leave both out of an exported file.
 - `projects`: shown in order. The first is the focus.
   - `status`: `working`, `idle`, `waiting`, `stopped` or `unknown`.
+  - `statusSource`: optional. `"WT"` shows the status as "WT activity: working", so nobody reads it as the state of the T3 conversation.
+  - `next`: readable to 220 characters, WT's own limit. Longer text ends in "…".
   - `needsYou`: open items for you, whether decisions or physical actions. Their button opens `reviewUrl`, or `boardUrl` without one.
   - `steerUrl`: optional. **Steer** opens the session a lead already has, such as `<t3>/threads/<environment>/<thread>`. A T3 `/new` link here is blocked, because it would start a second session.
   - `projectUrl`: optional. **Open in T3**, or **Draft in T3** for a T3 `/new?prompt=…&repo=…` link, which only prepares an unsent message. Encode both values with `encodeURIComponent`.
+  - The row above the cards, **Open a lead in T3**, lists each project whose `projectUrl`, or else `steerUrl`, is a thread on the origin of `t3Url`: `/threads/<environment>/<thread>` or `/<environment>/<thread>`. It drops any query, lists a shared thread once, and leaves out drafts and other pages. A URL does not reveal a subagent's thread, so supply only direct leads.
   - The first available of Steer, Open in T3, Board and Draft in T3 is the main button, so a new draft never outranks an existing session or board.
   - `done`, `total`: roadmap items. `total: 0` means no roadmap yet.
   - `accent`: optional `#rrggbb`, adjusted for contrast. `release: true` adds a Release tag.

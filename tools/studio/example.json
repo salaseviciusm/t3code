@@ -12,14 +12,14 @@
       "id": "lantern",
       "name": "Lantern Bay",
       "status": "working",
+      "statusSource": "WT",
       "headline": "The harbour level plays start to finish",
-      "next": "Tune the storm so a first run lasts four minutes",
+      "next": "Tune the storm so a first run lasts four minutes, record one run on the small phone, then compare it with last week's build and note where players turn back. Hold the release until you have tried the new harbour lights.",
       "done": 7,
       "total": 12,
       "needsYou": 2,
       "boardUrl": "https://boards.example.test/lantern",
-      "projectUrl": "https://t3.example.test/new?prompt=Plan%20the%20next%20step&repo=https%3A%2F%2Fgit.example.test%2Facme%2Flantern-bay.git",
-      "steerUrl": "https://t3.example.test/threads/studio-mac/lantern-lead",
+      "projectUrl": "https://t3.example.test/threads/studio-mac/lantern-lead",
       "reviewUrl": "https://boards.example.test/lantern/review",
       "accent": "#1f7a8c",
       "release": true
@@ -28,6 +28,7 @@
       "id": "moss",
       "name": "Moss",
       "status": "waiting",
+      "statusSource": "WT",
       "headline": "Two icon directions are ready to compare",
       "next": "Build the chosen icon set",
       "done": 3,
@@ -41,6 +42,7 @@
       "id": "paperkite",
       "name": "Paper Kite",
       "status": "working",
+      "statusSource": "WT",
       "headline": "First sketches of the sharing flow",
       "next": "Agree on the first milestone",
       "done": 0,
@@ -48,31 +50,34 @@
       "needsYou": 0,
       "boardUrl": "https://boards.example.test/paperkite",
       "projectUrl": "https://t3.example.test/new?prompt=Plan%20the%20next%20step&repo=https%3A%2F%2Fgit.example.test%2Facme%2Fpaper-kite.git",
+      "steerUrl": "https://t3.example.test/threads/studio-mac/paperkite-lead",
       "accent": "#b4483a"
     },
     {
       "id": "tidepool",
       "name": "Tidepool",
       "status": "idle",
+      "statusSource": "WT",
       "headline": "Offline sync passed its overnight run",
       "next": "Start the import screen",
       "done": 41,
       "total": 64,
       "needsYou": 0,
       "boardUrl": "https://boards.example.test/tidepool",
-      "projectUrl": "https://t3.example.test/projects/tidepool",
-      "steerUrl": "https://t3.example.test/threads/studio-mac/tidepool-lead"
+      "projectUrl": "https://t3.example.test/threads/studio-mac/tidepool-lead"
     },
     {
       "id": "copperline",
       "name": "Copperline",
       "status": "stopped",
+      "statusSource": "WT",
       "headline": "Paused after the pricing study",
       "next": "",
       "done": 5,
       "total": 9,
       "needsYou": 0,
-      "boardUrl": "https://boards.example.test/copperline"
+      "boardUrl": "https://boards.example.test/copperline",
+      "projectUrl": "https://t3.example.test/threads/studio-mac/copperline-lead"
     }
   ]
 }

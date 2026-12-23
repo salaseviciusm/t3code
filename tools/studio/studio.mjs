@@ -14,6 +14,8 @@ const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 const ACCENTS = ["#2f7d6b", "#5b63c7", "#b0476f", "#2b78a8", "#7d6a1e", "#8a4fb0"];
 const SHAPES = ["circle", "arch", "leaf", "block", "drop"];
 const MAX_NOTCHES = 20;
+/** WT's own limit for a next step, so a hold at the end of one is never cut off. */
+const MAX_NEXT = 220;
 
 const INVISIBLE = /[\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu;
 const REDACTIONS = [
@@ -56,10 +58,12 @@ function text(value, limit) {
     .replace(INVISIBLE, "")
     .replace(/[\p{Cc}\s]+/gu, " ")
     .trim();
+  // A label can be longer than what it hides, and must not push a fitting sentence over the limit.
+  const fits = [...clean].length <= limit;
   for (const [pattern, label] of REDACTIONS) clean = clean.replace(pattern, label);
   clean = clean.replace(KNOWN_SECRET, "[hidden]").replace(OPAQUE, "[hidden]");
   const chars = [...clean];
-  return chars.length > limit
+  return !fits && chars.length > limit
     ? `${chars
         .slice(0, limit - 1)
         .join("")
@@ -106,6 +110,22 @@ function steerLink(value, origins) {
   return isDraft(steer) ? { href: null, blocked: true } : steer;
 }
 
+/** First path parts T3 serves as something else, as in `packages/shared/src/threadLinks.ts`. */
+const NOT_THREADS = new Set(
+  "api assets attachments draft mcp oauth projects settings threads".split(" "),
+);
+
+/** The one conversation a checked link opens, or null. Its query is dropped: it can fill the composer. */
+function thread({ href }, t3Origin) {
+  const url = href === null ? null : new URL(href);
+  if (!url || url.origin !== t3Origin) return null;
+  const parts = url.pathname.match(/^\/(?:threads\/)?([^/]+)\/([^/]+)\/?$/u);
+  if (!parts) return null;
+  const [environment, id] = parts.slice(1).map(decodeURIComponent);
+  if (NOT_THREADS.has(environment.toLowerCase())) return null;
+  return { key: JSON.stringify([environment, id]), href: url.origin + url.pathname };
+}
+
 const luminance = (rgb) =>
   rgb
     .map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
@@ -144,27 +164,32 @@ function readProjects(snapshot, origins) {
   const usedAccents = new Set();
   const usedShapes = new Set();
   const list = Array.isArray(snapshot.projects) ? snapshot.projects : [];
+  const t3Origin = httpsUrl(snapshot.t3Url)?.origin;
   return list.map((value) => {
     const raw = record(value);
     const name = text(raw.name, 60);
     const seed = typeof raw.id === "string" && raw.id ? raw.id : name;
     const suggested = ACCENTS[identity(seed, usedAccents, ACCENTS.length)];
     const given = typeof raw.accent === "string" && /^#[0-9a-f]{6}$/iu.test(raw.accent);
+    const t3 = link(raw.projectUrl, origins);
+    const steer = steerLink(raw.steerUrl, origins);
     return {
       name: name || "Unnamed project",
       initials: initials(name),
       accent: given ? raw.accent : suggested,
       shape: SHAPES[identity(seed, usedShapes, SHAPES.length)],
+      fromWt: raw.statusSource === "WT",
       status: Object.hasOwn(STATUSES, raw.status) ? raw.status : "unknown",
       headline: text(raw.headline, 180),
-      next: text(raw.next, 180),
+      next: text(raw.next, MAX_NEXT),
       done: count(raw.done),
       total: count(raw.total),
       needsYou: count(raw.needsYou),
       release: raw.release === true,
       board: link(raw.boardUrl, origins),
-      t3: link(raw.projectUrl, origins),
-      steer: steerLink(raw.steerUrl, origins),
+      t3,
+      steer,
+      lead: thread(t3, t3Origin) ?? thread(steer, t3Origin),
       review: link(raw.reviewUrl, origins),
     };
   });
@@ -224,13 +249,32 @@ function actions(project) {
   );
 }
 
+const tone = ({ accent }) =>
+  `--tone:light-dark(${readable(accent, "#ffffff", 0)},${readable(accent, "#19211d", 255)})`;
+
+/** One tap to each lead's conversation. A thread shared by two projects is listed once. */
+function jump(projects) {
+  const seen = new Set();
+  const leads = projects.filter(({ lead }) => lead && !seen.has(lead.key) && seen.add(lead.key));
+  if (leads.length === 0) return "";
+  const some =
+    leads.length < projects.length ? ` <span>${leads.length} of ${projects.length}</span>` : "";
+  return `<nav class="jump" aria-labelledby="jump"><p id="jump">Open a lead in T3${some}</p>
+<div>${leads
+    .map(
+      (project) =>
+        `<a href="${esc(project.lead.href)}" style="${tone(project)}">${esc(project.name)}</a>`,
+    )
+    .join("")}</div></nav>`;
+}
+
 function card(project, index) {
-  const { name, status, accent } = project;
-  const day = readable(accent, "#ffffff", 0);
-  const night = readable(accent, "#19211d", 255);
-  return `<article class="lead${index === 0 ? " focus" : ""}" data-needs="${project.needsYou > 0 ? "yes" : "no"}" style="--tone:light-dark(${day},${night})" aria-labelledby="lead-${index}">
+  const { name, status } = project;
+  // WT reports its own workstation, which says nothing about the T3 conversation.
+  const state = project.fromWt ? `WT activity: ${status}` : STATUSES[status];
+  return `<article class="lead${index === 0 ? " focus" : ""}" data-needs="${project.needsYou > 0 ? "yes" : "no"}" style="${tone(project)}" aria-labelledby="lead-${index}">
 <header><span class="tile ${project.shape}" aria-hidden="true">${esc(project.initials)}</span>
-<div><h2 id="lead-${index}">${esc(name)}</h2><p class="state"><span class="dot ${status}" aria-hidden="true"></span>${STATUSES[status]}${project.release ? '<span class="tag">Release</span>' : ""}</p></div></header>
+<div><h2 id="lead-${index}">${esc(name)}</h2><p class="state"><span class="dot ${status}" aria-hidden="true"></span>${state}${project.release ? '<span class="tag">Release</span>' : ""}</p></div></header>
 <p class="headline${project.headline ? "" : " quiet"}">${esc(project.headline || "No headline reported")}</p>
 ${progress(project)}
 <p class="next${project.next ? "" : " quiet"}"><span>Next</span>${esc(project.next || "Not reported")}</p>
@@ -330,9 +374,9 @@ a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .quiet{color:var(--soft)}
 h1{font:600 15px/1.2 var(--round);color:var(--soft)}
-.lede{font:700 34px/1.08 var(--round);letter-spacing:-.02em;margin-top:6px;text-wrap:balance}
-.sub{color:var(--soft);margin-top:6px}
-.saved{display:flex;flex-wrap:wrap;gap:0 10px;margin-top:16px;padding:10px 0;border-block:1px dashed var(--line);font-size:14px;color:var(--soft)}
+.lede{font:700 30px/1.08 var(--round);letter-spacing:-.02em;margin-top:4px;text-wrap:balance}
+.sub{color:var(--soft);margin-top:4px}
+.saved{display:flex;flex-wrap:wrap;gap:0 10px;margin-top:12px;padding:8px 0;border-block:1px dashed var(--line);font-size:14px;color:var(--soft)}
 .saved strong{color:var(--ink);font-weight:600}
 .fresh{flex-wrap:nowrap;align-items:center;justify-content:space-between;padding:2px 0}
 .fresh>span{text-wrap:balance}
@@ -343,7 +387,12 @@ h1{font:600 15px/1.2 var(--round);color:var(--soft)}
 .screens p{font-size:13px;text-wrap:balance}
 .screens div{display:flex;flex-wrap:wrap;align-items:center;gap:0 24px}
 .screens a{min-width:44px;font:600 16px/1.2 var(--round)}
-.filter{display:grid;grid-template-columns:1fr 1fr;margin:16px 0;padding:4px;border-radius:18px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.jump{margin-top:12px}
+.jump p{font-size:14px;color:var(--soft)}
+.jump span{margin-left:6px}
+.jump div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.jump a{flex:1 0 auto;min-width:25%;max-width:100%;padding:0 10px;border-radius:13px;font:600 15px/46px var(--round);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--tone) 16%,var(--panel));box-shadow:inset 0 -3px 0 var(--tone);transition:transform .12s,filter .12s}
+.filter{display:grid;grid-template-columns:1fr 1fr;margin:12px 0;padding:4px;border-radius:18px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .filter label{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:14px;font:600 16px/1 var(--round);color:var(--soft);cursor:pointer}
 .filter input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .filter label:has(:checked){background:light-dark(var(--panel),color-mix(in srgb,var(--ink) 20%,var(--panel)));color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.16)}
@@ -380,13 +429,11 @@ h2{font:700 20px/1.15 var(--round);letter-spacing:-.01em}
 .focus .button.main{background:var(--ink);color:var(--paper)}
 .decide{background:var(--you);color:var(--on-you)}
 p.decide{padding:12px 14px;border-radius:15px;font:600 16px/1.2 var(--round)}
-.focus{gap:16px;padding:20px;border-radius:30px;background:color-mix(in srgb,var(--tone) 11%,var(--panel));border-color:color-mix(in srgb,var(--tone) 30%,var(--line))}
-.focus .tile{width:64px;height:64px;font-size:25px}
-.focus h2{font-size:28px}
-.focus .headline{font-size:19px;line-height:1.35}
-.focus .track{height:18px}.focus .track i{border-radius:5px}.focus .track:has(b){border-radius:9px}
-.focus .next{font-size:16px}
-.focus .button,.focus a.decide{min-height:54px}
+.focus{padding:18px;border-radius:28px;background:color-mix(in srgb,var(--tone) 11%,var(--panel));border-color:color-mix(in srgb,var(--tone) 30%,var(--line))}
+.focus .tile{width:52px;height:52px;font-size:20px}
+.focus h2{font-size:25px}
+.focus .headline{font-size:18px;line-height:1.35}
+.focus .track{height:14px}.focus .track i{border-radius:4px}.focus .track:has(b){border-radius:7px}
 .none{display:none;padding:28px 16px;border:1px dashed var(--line);border-radius:24px;text-align:center;color:var(--soft)}
 body:has(#show-needs:checked) .lead[data-needs=no]{display:none}
 body:has(#show-needs:checked):not(:has([data-needs=yes])) .none{display:block}
@@ -398,11 +445,10 @@ body:has(#show-needs:checked):not(:has([data-needs=yes])) .none{display:block}
 a:focus-visible{outline:3px solid var(--ink)!important;outline-offset:2px!important}
 a:active{transform:translateY(2px);filter:brightness(.94)}
 @media(hover:hover){a:hover{filter:brightness(1.06)}}
-@media(max-width:679px){.focus .button.main:nth-last-child(3){flex-basis:100%}}
 @media(max-width:359px){.button.main:nth-last-child(3){flex-basis:100%}}
-@media(min-width:680px){.leads{grid-template-columns:1fr 1fr}.focus{grid-column:1/-1}.lead .decide,.lead .actions{margin-top:auto}.lead .decide+.actions{margin-top:0}.lede{font-size:42px}}
+@media(min-width:680px){.jump a{min-width:44px}.leads{grid-template-columns:1fr 1fr}.focus{grid-column:1/-1}.lead .decide,.lead .actions{margin-top:auto}.lead .decide+.actions{margin-top:0}.lede{font-size:42px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}a:active{transform:none}}
-@media(forced-colors:active){.button,a.decide,.filter label:has(:checked){border:2px solid}.track i.on,.track b,.dot.working{background:CanvasText;forced-color-adjust:none}}
+@media(forced-colors:active){.jump a,.button,a.decide,.filter label:has(:checked){border:2px solid}.track i.on,.track b,.dot.working{background:CanvasText;forced-color-adjust:none}}
 `;
 
 export function renderStudio(input) {
@@ -434,7 +480,8 @@ ${freshness(snapshot, origins)}</header>
 <main>
 ${
   projects.length
-    ? `<fieldset class="filter"><legend class="sr">Show projects</legend>
+    ? `${jump(projects)}
+<fieldset class="filter"><legend class="sr">Show projects</legend>
 <label><input type="radio" name="show" id="show-all" checked>All <span>${projects.length}</span></label>
 <label><input type="radio" name="show" id="show-needs">Needs me <span>${asking}</span></label></fieldset>
 <div class="leads">
