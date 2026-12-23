@@ -1,15 +1,15 @@
-import { realpathSync } from "node:fs";
-import { text } from "node:stream/consumers";
-import { pathToFileURL } from "node:url";
+import * as NodeFS from "node:fs";
+import * as NodeStreamConsumers from "node:stream/consumers";
+import * as NodeURL from "node:url";
 import { renderStudio } from "./studio.mjs";
 
 export { renderStudio };
 
 const entry = process.argv[1];
-if (entry && pathToFileURL(realpathSync(entry)).href === import.meta.url) {
+if (entry && NodeURL.pathToFileURL(NodeFS.realpathSync(entry)).href === import.meta.url) {
   let snapshot;
   try {
-    snapshot = JSON.parse(await text(process.stdin));
+    snapshot = JSON.parse(await NodeStreamConsumers.text(process.stdin));
   } catch {
     // A JSON.parse message quotes the input, which may be private.
   }

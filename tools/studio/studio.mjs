@@ -32,7 +32,8 @@ const OPAQUE = /\b(?=\w*\d)(?=\w*[a-z])\w{32,}/giu;
 const SECRET_PARAM =
   /(?:^|[?&#;/])(?:[\w.-]*(?:token|secret|passw|credential|signature|session|auth|api[_-]?key|jwt)[\w.-]*|key|code|sig|pin|otp|ticket|pair)=/iu;
 const AUTH_ROUTE = /\/(?:pair|oauth|auth|login)(?:[/?#]|$)/iu;
-const LOCAL_PATH = /(?:^|[/=#])(?:Users|Volumes|private)\/|[=#]~?\/(?:home|root|tmp|var|etc)\/|\bfile:\//u;
+const LOCAL_PATH =
+  /(?:^|[/=#])(?:Users|Volumes|private)\/|[=#]~?\/(?:home|root|tmp|var|etc)\/|\bfile:\//u;
 /** Credentials inside a nested address, such as a draft link's `repo`. `ssh://git@host` is fine. */
 const NESTED_LOGIN = /https?:\/\/[^/?#\s]*@|:\/\/[^/?#\s@]*:[^/?#\s]*@/iu;
 
@@ -58,7 +59,12 @@ function text(value, limit) {
   for (const [pattern, label] of REDACTIONS) clean = clean.replace(pattern, label);
   clean = clean.replace(KNOWN_SECRET, "[hidden]").replace(OPAQUE, "[hidden]");
   const chars = [...clean];
-  return chars.length > limit ? `${chars.slice(0, limit - 1).join("").trimEnd()}…` : clean;
+  return chars.length > limit
+    ? `${chars
+        .slice(0, limit - 1)
+        .join("")
+        .trimEnd()}…`
+    : clean;
 }
 
 function httpsUrl(value) {
@@ -87,8 +93,7 @@ function link(value, origins) {
   const unsafe =
     [SECRET_PARAM, KNOWN_SECRET, AUTH_ROUTE, LOCAL_PATH, NESTED_LOGIN].some((p) =>
       matches(p, route),
-    ) ||
-    matches(OPAQUE, route.replace(/^[^?#]*/u, ""));
+    ) || matches(OPAQUE, route.replace(/^[^?#]*/u, ""));
   return unsafe ? refused : { href: url.href, blocked: false };
 }
 
@@ -180,12 +185,12 @@ function progress({ done, total }) {
   return `<div class="progress"><span class="track" aria-hidden="true">${track}</span><span class="tally"><strong>${done}</strong> of ${total}<span class="sr"> roadmap items done</span></span></div>`;
 }
 
-function decision(project) {
+function waiting(project) {
   const { needsYou, review, board, name } = project;
-  if (needsYou === null) return `<p class="quiet">Decisions not reported</p>`;
+  if (needsYou === null) return `<p class="quiet">Items for you not reported</p>`;
   if (needsYou === 0) return "";
   const href = review.href ?? board.href;
-  const what = plural(needsYou, "decision");
+  const what = plural(needsYou, "item");
   if (!href) return `<p class="decide">${what} for you</p>`;
   const label = review.href ? `Review ${what}` : `See ${what} on the board`;
   return `<a class="decide" href="${esc(href)}" aria-label="${esc(`${label}: ${name}`)}">${label}</a>`;
@@ -229,7 +234,7 @@ function card(project, index) {
 <p class="headline${project.headline ? "" : " quiet"}">${esc(project.headline || "No headline reported")}</p>
 ${progress(project)}
 <p class="next${project.next ? "" : " quiet"}"><span>Next</span>${esc(project.next || "Not reported")}</p>
-${decision(project)}${actions(project)}
+${waiting(project)}${actions(project)}
 </article>`;
 }
 
@@ -266,11 +271,11 @@ function summary(projects) {
   const missing = silent ? ` ${silent} did not report.` : "";
   if (total === 0) {
     return silent
-      ? ["No decisions reported", `${plural(projects.length, "project")}.${missing}`]
-      : ["Nothing needs you", `${plural(projects.length, "project")}, no open decisions.`];
+      ? ["No items for you reported", `${plural(projects.length, "project")}.${missing}`]
+      : ["Nothing needs you", `${plural(projects.length, "project")}, no open items for you.`];
   }
   return [
-    `${plural(total, "decision")} ${total === 1 ? "needs" : "need"} you`,
+    `${plural(total, "item")} ${total === 1 ? "needs" : "need"} you`,
     `In ${asking.length} of ${plural(projects.length, "project")}.${missing}`,
   ];
 }
@@ -278,7 +283,8 @@ function summary(projects) {
 function dock(snapshot, origins) {
   const origin = httpsUrl(snapshot.origin);
   // The host root is a guess for when no index was named, never a stand-in for a bad one.
-  const boards = snapshot.boardsUrl === undefined ? origin && `${origin.origin}/` : snapshot.boardsUrl;
+  const boards =
+    snapshot.boardsUrl === undefined ? origin && `${origin.origin}/` : snapshot.boardsUrl;
   const items = [
     ["Open T3", link(snapshot.t3Url, origins)],
     ["Boards", link(boards, origins)],
@@ -434,7 +440,7 @@ ${
 <div class="leads">
 ${projects.map(card).join("\n")}
 </div>
-<p class="none">${silent ? "No decisions reported, but some projects did not report." : "Nothing needs you in this snapshot."}</p>`
+<p class="none">${silent ? "No items for you reported, but some projects did not report." : "Nothing needs you in this snapshot."}</p>`
     : ""
 }
 </main>

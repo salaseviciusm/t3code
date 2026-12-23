@@ -1,6 +1,6 @@
 # Studio
 
-A phone page for one person's development work: direct leads, the decisions waiting for you, and one-tap links to T3, each board and the machine. It is a personal companion for this fork, separate from the T3 Code apps and packages.
+A phone page for one person's development work: direct leads, the items waiting for you, and one-tap links to T3, each board and the machine. It is a personal companion for this fork, separate from the T3 Code apps and packages.
 
 ```sh
 node tools/studio/render.mjs < snapshot.json > index.html.new && mv index.html.new index.html
@@ -19,7 +19,7 @@ The temporary file keeps the last good page if a render fails. In code, `renderS
 - `freshOnLoad`, `refreshUrl`: optional, for a service that renders on every request. `freshOnLoad: true` replaces the snapshot label with "Updated … · Reload to refresh", linked to `refreshUrl` without its fragment. Send the page with `Cache-Control: no-store`. Leave both out of an exported file.
 - `projects`: shown in order. The first is the focus.
   - `status`: `working`, `idle`, `waiting`, `stopped` or `unknown`.
-  - `needsYou`: open decisions. Their button opens `reviewUrl`, or `boardUrl` without one.
+  - `needsYou`: open items for you, whether decisions or physical actions. Their button opens `reviewUrl`, or `boardUrl` without one.
   - `steerUrl`: optional. **Steer** opens the session a lead already has, such as `<t3>/threads/<environment>/<thread>`. A T3 `/new` link here is blocked, because it would start a second session.
   - `projectUrl`: optional. **Open in T3**, or **Draft in T3** for a T3 `/new?prompt=…&repo=…` link, which only prepares an unsent message. Encode both values with `encodeURIComponent`.
   - The first available of Steer, Open in T3, Board and Draft in T3 is the main button, so a new draft never outranks an existing session or board.
