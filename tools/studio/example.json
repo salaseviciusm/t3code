@@ -1,0 +1,76 @@
+{
+  "origin": "https://boards.example.test",
+  "t3Url": "https://t3.example.test/",
+  "machineUrl": "https://boards.example.test/machine",
+  "boardsUrl": "https://boards.example.test/pages/",
+  "projectsUrl": "https://t3.example.test/settings/projects",
+  "issuesUrl": "https://t3.example.test/issues",
+  "linearUrl": "https://t3.example.test/settings/source-control",
+  "updatedAt": "2026-12-22T17:40:00Z",
+  "projects": [
+    {
+      "id": "lantern",
+      "name": "Lantern Bay",
+      "status": "working",
+      "headline": "The harbour level plays start to finish",
+      "next": "Tune the storm so a first run lasts four minutes",
+      "done": 7,
+      "total": 12,
+      "needsYou": 2,
+      "boardUrl": "https://boards.example.test/lantern",
+      "projectUrl": "https://t3.example.test/projects/lantern",
+      "reviewUrl": "https://boards.example.test/lantern/review",
+      "accent": "#1f7a8c",
+      "release": true
+    },
+    {
+      "id": "moss",
+      "name": "Moss",
+      "status": "waiting",
+      "headline": "Two icon directions are ready to compare",
+      "next": "Build the chosen icon set",
+      "done": 3,
+      "total": 8,
+      "needsYou": 1,
+      "boardUrl": "https://boards.example.test/moss",
+      "projectUrl": "https://t3.example.test/projects/moss",
+      "accent": "#5c7f2b"
+    },
+    {
+      "id": "paperkite",
+      "name": "Paper Kite",
+      "status": "working",
+      "headline": "First sketches of the sharing flow",
+      "next": "Agree on the first milestone",
+      "done": 0,
+      "total": 0,
+      "needsYou": 0,
+      "boardUrl": "https://boards.example.test/paperkite",
+      "projectUrl": "https://t3.example.test/projects/paperkite",
+      "accent": "#b4483a"
+    },
+    {
+      "id": "tidepool",
+      "name": "Tidepool",
+      "status": "idle",
+      "headline": "Offline sync passed its overnight run",
+      "next": "Start the import screen",
+      "done": 41,
+      "total": 64,
+      "needsYou": 0,
+      "boardUrl": "https://boards.example.test/tidepool",
+      "projectUrl": "https://t3.example.test/projects/tidepool"
+    },
+    {
+      "id": "copperline",
+      "name": "Copperline",
+      "status": "stopped",
+      "headline": "Paused after the pricing study",
+      "next": "",
+      "done": 5,
+      "total": 9,
+      "needsYou": 0,
+      "boardUrl": "https://boards.example.test/copperline"
+    }
+  ]
+}
