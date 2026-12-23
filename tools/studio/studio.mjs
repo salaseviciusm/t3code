@@ -32,7 +32,9 @@ const OPAQUE = /\b(?=\w*\d)(?=\w*[a-z])\w{32,}/giu;
 const SECRET_PARAM =
   /(?:^|[?&#;/])(?:[\w.-]*(?:token|secret|passw|credential|signature|session|auth|api[_-]?key|jwt)[\w.-]*|key|code|sig|pin|otp|ticket|pair)=/iu;
 const AUTH_ROUTE = /\/(?:pair|oauth|auth|login)(?:[/?#]|$)/iu;
-const LOCAL_PATH = /(?:^|[/=#])(?:Users|Volumes|private)\/|[=#]~?\/(?:home|root|tmp|var|etc)\/|file:/u;
+const LOCAL_PATH = /(?:^|[/=#])(?:Users|Volumes|private)\/|[=#]~?\/(?:home|root|tmp|var|etc)\/|\bfile:\//u;
+/** Credentials inside a nested address, such as a draft link's `repo`. `ssh://git@host` is fine. */
+const NESTED_LOGIN = /https?:\/\/[^/?#\s]*@|:\/\/[^/?#\s@]*:[^/?#\s]*@/iu;
 
 const record = (value) => (typeof value === "object" && value !== null ? value : {});
 const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
@@ -83,9 +85,20 @@ function link(value, origins) {
   if (route === null) return refused;
   // A path may hold a content hash, so a long opaque value is refused only after `?` or `#`.
   const unsafe =
-    [SECRET_PARAM, KNOWN_SECRET, AUTH_ROUTE, LOCAL_PATH].some((p) => matches(p, route)) ||
+    [SECRET_PARAM, KNOWN_SECRET, AUTH_ROUTE, LOCAL_PATH, NESTED_LOGIN].some((p) =>
+      matches(p, route),
+    ) ||
     matches(OPAQUE, route.replace(/^[^?#]*/u, ""));
   return unsafe ? refused : { href: url.href, blocked: false };
+}
+
+/** T3's `/new` page only prepares an unsent message. It never resumes a session. */
+const isDraft = ({ href }) => href !== null && /^\/new\/?$/iu.test(decoded(new URL(href).pathname));
+
+/** Steer promises the session that already exists, so a link that would start another is refused. */
+function steerLink(value, origins) {
+  const steer = link(value, origins);
+  return isDraft(steer) ? { href: null, blocked: true } : steer;
 }
 
 const luminance = (rgb) =>
@@ -146,6 +159,7 @@ function readProjects(snapshot, origins) {
       release: raw.release === true,
       board: link(raw.boardUrl, origins),
       t3: link(raw.projectUrl, origins),
+      steer: steerLink(raw.steerUrl, origins),
       review: link(raw.reviewUrl, origins),
     };
   });
@@ -178,15 +192,23 @@ function decision(project) {
 }
 
 function actions(project) {
-  const { t3, board, review, needsYou, name } = project;
-  const button = (href, label, kind) =>
-    `<a class="button ${kind}" href="${esc(href)}" aria-label="${esc(`${label}: ${name}`)}">${label}</a>`;
+  const { steer, t3, board, review, needsYou, name } = project;
+  const draft = isDraft(t3);
+  // The first link is the main one, so a new draft comes after the session and board that exist.
   const buttons = [
-    t3.href && button(t3.href, "Open in T3", "main"),
-    board.href && button(board.href, "Board", t3.href ? "" : "main"),
-    review.href && !needsYou && button(review.href, "Review", ""),
-  ].filter(Boolean);
+    ["Steer", steer.href],
+    ["Open in T3", draft ? null : t3.href],
+    ["Board", board.href],
+    ["Draft in T3", draft ? t3.href : null],
+    ["Review", needsYou ? null : review.href],
+  ]
+    .filter(([, href]) => href)
+    .map(
+      ([label, href], index) =>
+        `<a class="button${index === 0 ? " main" : ""}" href="${esc(href)}" aria-label="${esc(`${label}: ${name}`)}">${label}</a>`,
+    );
   const problems = [
+    steer.blocked && "Steer link blocked",
     t3.blocked && "T3 link blocked",
     board.blocked ? "Board link blocked" : !board.href && "No board link",
     review.blocked && "Review link blocked",
@@ -344,10 +366,11 @@ h2{font:700 20px/1.15 var(--round);letter-spacing:-.01em}
 .tally strong{color:var(--ink)}
 .next{font-size:15px}
 .next span{margin-right:8px;font-weight:600;color:var(--tone)}
-.actions{display:flex;gap:8px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
 .button,a.decide{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 14px;border-radius:15px;font:600 16px/1.2 var(--round);text-align:center;box-shadow:inset 0 -2px 0 rgb(0 0 0/.14);transition:transform .12s,filter .12s}
-.button{flex:1;background:color-mix(in srgb,var(--ink) 9%,transparent)}
-.button.main{flex:1.5}
+.button{flex:1 0 auto;white-space:nowrap;background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.button.main{flex-grow:3}
+.actions:has(:nth-child(4)) .button{flex:1 0 40%}
 .focus .button.main{background:var(--ink);color:var(--paper)}
 .decide{background:var(--you);color:var(--on-you)}
 p.decide{padding:12px 14px;border-radius:15px;font:600 16px/1.2 var(--round)}
@@ -369,6 +392,8 @@ body:has(#show-needs:checked):not(:has([data-needs=yes])) .none{display:block}
 a:focus-visible{outline:3px solid var(--ink)!important;outline-offset:2px!important}
 a:active{transform:translateY(2px);filter:brightness(.94)}
 @media(hover:hover){a:hover{filter:brightness(1.06)}}
+@media(max-width:679px){.focus .button.main:nth-last-child(3){flex-basis:100%}}
+@media(max-width:359px){.button.main:nth-last-child(3){flex-basis:100%}}
 @media(min-width:680px){.leads{grid-template-columns:1fr 1fr}.focus{grid-column:1/-1}.lead .decide,.lead .actions{margin-top:auto}.lead .decide+.actions{margin-top:0}.lede{font-size:42px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}a:active{transform:none}}
 @media(forced-colors:active){.button,a.decide,.filter label:has(:checked){border:2px solid}.track i.on,.track b,.dot.working{background:CanvasText;forced-color-adjust:none}}

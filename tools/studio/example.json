@@ -18,7 +18,8 @@
       "total": 12,
       "needsYou": 2,
       "boardUrl": "https://boards.example.test/lantern",
-      "projectUrl": "https://t3.example.test/projects/lantern",
+      "projectUrl": "https://t3.example.test/new?prompt=Plan%20the%20next%20step&repo=https%3A%2F%2Fgit.example.test%2Facme%2Flantern-bay.git",
+      "steerUrl": "https://t3.example.test/threads/studio-mac/lantern-lead",
       "reviewUrl": "https://boards.example.test/lantern/review",
       "accent": "#1f7a8c",
       "release": true
@@ -33,7 +34,7 @@
       "total": 8,
       "needsYou": 1,
       "boardUrl": "https://boards.example.test/moss",
-      "projectUrl": "https://t3.example.test/projects/moss",
+      "projectUrl": "https://t3.example.test/threads/studio-mac/moss-lead",
       "accent": "#5c7f2b"
     },
     {
@@ -46,7 +47,7 @@
       "total": 0,
       "needsYou": 0,
       "boardUrl": "https://boards.example.test/paperkite",
-      "projectUrl": "https://t3.example.test/projects/paperkite",
+      "projectUrl": "https://t3.example.test/new?prompt=Plan%20the%20next%20step&repo=https%3A%2F%2Fgit.example.test%2Facme%2Fpaper-kite.git",
       "accent": "#b4483a"
     },
     {
@@ -59,7 +60,8 @@
       "total": 64,
       "needsYou": 0,
       "boardUrl": "https://boards.example.test/tidepool",
-      "projectUrl": "https://t3.example.test/projects/tidepool"
+      "projectUrl": "https://t3.example.test/projects/tidepool",
+      "steerUrl": "https://t3.example.test/threads/studio-mac/tidepool-lead"
     },
     {
       "id": "copperline",

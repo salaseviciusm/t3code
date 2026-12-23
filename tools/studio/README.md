@@ -20,6 +20,9 @@ The temporary file keeps the last good page if a render fails. In code, `renderS
 - `projects`: shown in order. The first is the focus.
   - `status`: `working`, `idle`, `waiting`, `stopped` or `unknown`.
   - `needsYou`: open decisions. Their button opens `reviewUrl`, or `boardUrl` without one.
+  - `steerUrl`: optional. **Steer** opens the session a lead already has, such as `<t3>/threads/<environment>/<thread>`. A T3 `/new` link here is blocked, because it would start a second session.
+  - `projectUrl`: optional. **Open in T3**, or **Draft in T3** for a T3 `/new?prompt=…&repo=…` link, which only prepares an unsent message. Encode both values with `encodeURIComponent`.
+  - The first available of Steer, Open in T3, Board and Draft in T3 is the main button, so a new draft never outranks an existing session or board.
   - `done`, `total`: roadmap items. `total: 0` means no roadmap yet.
   - `accent`: optional `#rrggbb`, adjusted for contrast. `release: true` adds a Release tag.
 
@@ -30,6 +33,7 @@ Missing or malformed values are labelled as such on the page.
 - Keep real snapshots and rendered pages out of Git, and host the page privately. It names your projects and hosts.
 - All text is escaped. The page loads nothing, sends nothing, and its content policy allows only its own clock script.
 - Links with a username, a pairing or sign-in path, a token-like parameter or a local path are blocked. A capability token inside an ordinary URL path cannot be recognised, so do not supply one.
+- The same check reads the prompt and repository inside a draft link. A repository address with a login in it is blocked. So is a harmless one with a path part named exactly `auth`, `login`, `oauth` or `pair`, or a prompt containing `%`; the page then says "T3 link blocked".
 - Local paths, URLs and token-like strings in text are hidden. This is a backstop, not a scrubber: a path with spaces is only hidden up to the first space. Supply short, clean sentences.
 
 ## Limits

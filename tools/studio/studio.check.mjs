@@ -45,6 +45,75 @@ test("Boards opens the named index, and the host root only when none was named",
   }
 });
 
+const T3 = "https://t3.example.test";
+const draftUrl = (repo, prompt = "Plan the next step") =>
+  new URL(`${T3}/new?prompt=${encodeURIComponent(prompt)}&repo=${encodeURIComponent(repo)}`).href;
+const buttons = (project) =>
+  [
+    ...page(project).matchAll(
+      /<a class="(button main|button|decide)" href="([^"]*)"[^>]*>([^<]*)</g,
+    ),
+  ].map(([, kind, href, label]) => [label, kind, href.replaceAll("&amp;", "&")]);
+const labels = (project) => buttons(project).map(([label, kind]) => `${label}|${kind}`);
+
+test("Steer leads to the existing session, and a new draft never looks like one", () => {
+  const steerUrl = `${T3}/threads/studio-mac/3f0c9a52-7d1e-4b86-9c55-0a1b2c3d4e5f`;
+  const projectUrl = draftUrl("https://git.example.test/acme/lantern-bay.git");
+  const calm = { needsYou: 0, reviewUrl: undefined, steerUrl: undefined };
+  assert.deepEqual(labels({ steerUrl, projectUrl }), [
+    "Review 2 decisions|decide",
+    "Steer|button main",
+    "Board|button",
+    "Draft in T3|button",
+  ]);
+  assert.deepEqual(labels({ steerUrl, projectUrl: steerUrl, needsYou: 0 }), [
+    "Steer|button main",
+    "Open in T3|button",
+    "Board|button",
+    "Review|button",
+  ]);
+  assert.deepEqual(labels({ ...calm, projectUrl }), ["Board|button main", "Draft in T3|button"]);
+  assert.deepEqual(labels({ ...calm, projectUrl: steerUrl }), [
+    "Open in T3|button main",
+    "Board|button",
+  ]);
+  assert.equal(labels({ ...calm, projectUrl: `${T3}/projects/new` })[0], "Open in T3|button main");
+  assert.equal(buttons({ ...calm, steerUrl })[0][2], steerUrl);
+  assert.doesNotMatch(page(calm), /Steer/);
+  const duplicate = page({ ...calm, steerUrl: projectUrl });
+  assert.match(duplicate, /Steer link blocked/);
+  assert.doesNotMatch(duplicate, />Steer</);
+});
+
+test("draft links keep ordinary repository names and refuse nested logins", () => {
+  const draft = (repo, prompt) =>
+    buttons({ projectUrl: draftUrl(repo, prompt) }).find(([label]) => label === "Draft in T3")?.[2];
+  for (const repo of [
+    "acme/lantern-bay",
+    "https://git.example.test/acme/lantern-bay.git",
+    "https://git.example.test/acme/games/auth-service.git",
+    "https://git.example.test/acme/login.git",
+    "https://git.example.test/acme/design-tokens.git",
+    "https://git.example.test/acme/profile.v2_ios.git",
+    "ssh://git@git.example.test/acme/lantern-bay.git",
+    "git@git.example.test:acme/lantern-bay.git",
+  ]) {
+    assert.equal(draft(repo), draftUrl(repo), repo);
+  }
+  const prompt = "Improve the profile: colours & spacing, then tell me what's next?";
+  assert.equal(draft("acme/moss.git", prompt), draftUrl("acme/moss.git", prompt));
+  for (const repo of [
+    "https://user:pw@git.example.test/acme/moss.git",
+    "https://pw@git.example.test/acme/moss.git",
+    "ssh://git:pw@git.example.test/acme/moss.git",
+    "https://git.example.test/acme/moss.git?access_token=abc",
+    "/Users/someone/moss.git",
+    "file:///srv/moss.git",
+  ]) {
+    assert.equal(draft(repo), undefined, repo);
+  }
+});
+
 test("T3 screens are optional links outside the dock", () => {
   const html = renderStudio(example);
   const screens = html.match(/<nav class="screens"[\s\S]*?<\/nav>/)[0];
@@ -129,11 +198,11 @@ test("only plain https links on the two supplied origins survive", () => {
     "https://boards.example.test/%E0%A4%A",
     { toString: () => "https://boards.example.test/x" },
   ];
-  const safe = hrefs(page({ boardUrl: null, projectUrl: null, reviewUrl: null }));
+  const safe = hrefs(page({ boardUrl: null, projectUrl: null, reviewUrl: null, steerUrl: null }));
   for (const url of bad) {
-    const html = page({ boardUrl: url, projectUrl: url, reviewUrl: url });
+    const html = page({ boardUrl: url, projectUrl: url, reviewUrl: url, steerUrl: url });
     assert.deepEqual(hrefs(html), safe, String(url));
-    assert.match(html, /T3 link blocked · Board link blocked · Review link blocked/);
+    assert.match(html, /Steer link blocked · T3 link blocked · Board link blocked · Review link blocked/);
   }
   const good = "https://boards.example.test/files/0123456789abcdef0123456789abcdef.html?a=1&b=2#top";
   assert.ok(hrefs(page({ reviewUrl: good })).includes(good.replace("&", "&amp;")));
